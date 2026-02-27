@@ -1,0 +1,625 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>생계급여 계산기 (2026) · 가구원수 자동 + 재산/기타소득</title>
+  <style>
+    :root{
+      --bg:#0b1020;
+      --card:#121a33;
+      --text:#eaf0ff;
+      --muted:#aab6d8;
+      --line:rgba(255,255,255,.10);
+      --ok:rgba(140,255,190,.95);
+      --warn:rgba(255,210,120,.95);
+      --bad:rgba(255,120,120,.95);
+      --shadow:0 24px 70px rgba(0,0,0,.35);
+      --radius:18px;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Noto Sans KR", Arial, "Apple Color Emoji","Segoe UI Emoji";
+      background:
+        radial-gradient(1200px 600px at 15% 10%, rgba(120,140,255,.18), transparent 55%),
+        radial-gradient(900px 500px at 80% 0%, rgba(120,255,210,.12), transparent 60%),
+        radial-gradient(900px 600px at 50% 100%, rgba(255,210,120,.10), transparent 55%),
+        var(--bg);
+      color:var(--text);
+      min-height:100vh;
+    }
+    .wrap{max-width:1100px;margin:0 auto;padding:24px 18px 40px}
+    header{
+      display:flex; gap:14px; align-items:flex-start; justify-content:space-between; flex-wrap:wrap;
+      padding:18px 18px 14px;
+      border:1px solid var(--line);
+      background:rgba(18,26,51,.72);
+      backdrop-filter: blur(10px);
+      border-radius:var(--radius);
+      box-shadow:var(--shadow);
+    }
+    h1{font-size:18px; margin:0; letter-spacing:.2px}
+    .sub{margin:6px 0 0; color:var(--muted); font-size:13px; line-height:1.5}
+    .pill{
+      display:inline-flex; align-items:center; gap:8px;
+      padding:8px 10px; border-radius:999px;
+      border:1px solid var(--line); background:rgba(10,14,30,.45);
+      color:var(--muted); font-size:12px;
+      white-space:nowrap;
+    }
+
+    .grid{
+      margin-top:16px;
+      display:grid;
+      grid-template-columns: 1.15fr .85fr;
+      gap:14px;
+    }
+    @media (max-width: 920px){ .grid{grid-template-columns:1fr} }
+
+    .card{
+      border:1px solid var(--line);
+      background:rgba(18,26,51,.72);
+      backdrop-filter: blur(10px);
+      border-radius:var(--radius);
+      box-shadow:var(--shadow);
+      overflow:hidden;
+    }
+    .card .hd{
+      padding:14px 16px;
+      border-bottom:1px solid var(--line);
+      display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;
+    }
+    .card .hd h2{font-size:14px;margin:0;color:var(--text)}
+    .card .bd{padding:14px 16px}
+
+    .sectionTitle{
+      margin:14px 0 8px;
+      font-size:12px;
+      color:var(--muted);
+      letter-spacing:.2px;
+      display:flex; align-items:center; justify-content:space-between; gap:10px;
+    }
+    .sectionTitle b{color:var(--text); font-weight:700}
+
+    .row{display:grid; grid-template-columns: 190px 1fr; gap:12px; align-items:center; margin:10px 0}
+    @media (max-width:560px){ .row{grid-template-columns:1fr} }
+
+    label{color:var(--muted); font-size:13px}
+    input[type="number"], select{
+      width:100%;
+      padding:12px 12px;
+      border-radius:14px;
+      border:1px solid rgba(255,255,255,.14);
+      background:rgba(9,12,26,.55);
+      color:var(--text);
+      outline:none;
+      box-shadow: inset 0 0 0 1px rgba(0,0,0,.15);
+    }
+    input[type="number"]:focus, select:focus{
+      border-color: rgba(160,180,255,.55);
+      box-shadow: 0 0 0 4px rgba(120,140,255,.15);
+    }
+
+    .toggle{
+      display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+      padding:10px 12px;
+      border:1px dashed rgba(255,255,255,.18);
+      border-radius:14px;
+      background:rgba(9,12,26,.35);
+    }
+    .toggle input{transform: scale(1.1)}
+    .hint{color:var(--muted); font-size:12px; line-height:1.5; margin-top:8px}
+    .btns{display:flex; gap:10px; flex-wrap:wrap; margin-top:12px}
+    button{
+      border:1px solid rgba(255,255,255,.16);
+      background:rgba(9,12,26,.55);
+      color:var(--text);
+      border-radius:14px;
+      padding:10px 12px;
+      cursor:pointer;
+      font-weight:600;
+    }
+    button:hover{border-color: rgba(160,180,255,.55)}
+    button.primary{
+      background: linear-gradient(135deg, rgba(120,140,255,.28), rgba(120,255,210,.18));
+      border-color: rgba(180,200,255,.35);
+    }
+
+    .kpi{
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap:12px;
+    }
+    @media (max-width:560px){ .kpi{grid-template-columns:1fr} }
+    .k{
+      padding:14px 14px;
+      border-radius:16px;
+      border:1px solid var(--line);
+      background:rgba(9,12,26,.35);
+    }
+    .k .t{color:var(--muted); font-size:12px; margin:0 0 8px}
+    .k .v{font-size:18px; margin:0; letter-spacing:.2px}
+    .k .v small{font-size:12px; color:var(--muted); font-weight:500}
+    .sep{height:1px;background:var(--line); margin:14px 0}
+    .mono{font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;}
+    .badge{
+      display:inline-flex; align-items:center; gap:8px;
+      padding:6px 10px; border-radius:999px;
+      font-size:12px; border:1px solid var(--line);
+      background:rgba(9,12,26,.35); color:var(--muted);
+    }
+    .badge.ok{color:var(--ok); border-color: rgba(140,255,190,.35)}
+    .badge.warn{color:var(--warn); border-color: rgba(255,210,120,.35)}
+    .badge.bad{color:var(--bad); border-color: rgba(255,120,120,.35)}
+    .calcBox{border:1px solid var(--line); background:rgba(9,12,26,.35); border-radius:16px; padding:12px}
+    .calcLine{display:flex; justify-content:space-between; gap:10px; padding:7px 2px; border-bottom:1px dashed rgba(255,255,255,.10)}
+    .calcLine:last-child{border-bottom:none}
+    .calcLine .l{color:var(--muted); font-size:12px}
+    .calcLine .r{font-size:12px}
+    .foot{color:var(--muted); font-size:12px; line-height:1.55; margin-top:10px}
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>🧮 생계급여 계산기 (2026) · 가구원수 자동 + 재산/기타소득(초간단)</h1>
+        <p class="sub">
+          구조(단순화): <b>소득인정액 = 소득평가액(근로+기타-추가지출) + 재산의 소득환산액</b> → <b>예상 생계급여 = 선정기준액 - 소득인정액</b> (0 미만이면 0원).<br/>
+          ⚠️ 실제 행정 산정은 ‘기본재산액/부채 차감 방식, 기타 공제, 가구특성별 비용, 재산평가’ 등으로 달라질 수 있어요.
+        </p>
+      </div>
+      <div class="pill">
+        선택된 생계급여(중위32%) 선정기준액: <b class="mono" id="pillStd">-</b>원
+      </div>
+    </header>
+
+    <div class="grid">
+      <!-- INPUTS -->
+      <section class="card">
+        <div class="hd">
+          <h2>입력</h2>
+          <span class="badge" id="modeBadge">근로공제: 청년(60만원+30%)</span>
+        </div>
+        <div class="bd">
+
+          <div class="sectionTitle"><b>기본</b> <span class="badge warn">2026 자동</span></div>
+
+          <div class="row">
+            <label for="hh">가구원 수</label>
+            <select id="hh">
+              <option value="1" selected>1인</option>
+              <option value="2">2인</option>
+              <option value="3">3인</option>
+              <option value="4">4인</option>
+              <option value="5">5인</option>
+              <option value="6">6인</option>
+            </select>
+          </div>
+
+          <div class="row">
+            <label for="std">생계급여 선정기준액(자동/수정 가능)</label>
+            <input id="std" type="number" min="0" step="1" />
+          </div>
+
+          <div class="sectionTitle"><b>소득</b> <span class="badge">월 단위</span></div>
+
+          <div class="row">
+            <label for="gross">월 근로소득(세전 가정)</label>
+            <input id="gross" type="number" min="0" step="10000" value="1000000" />
+          </div>
+
+          <div class="row">
+            <label>근로소득 공제 모드</label>
+            <div class="toggle">
+              <label style="display:flex;align-items:center;gap:10px;cursor:pointer;">
+                <input type="radio" name="mode" value="youth" checked />
+                🎓 청년/대학생(가정): <b>60만원 + (잔액의 30%)</b>
+              </label>
+              <label style="display:flex;align-items:center;gap:10px;cursor:pointer;">
+                <input type="radio" name="mode" value="general" />
+                👤 일반: <b>근로소득 30%</b> 공제
+              </label>
+            </div>
+          </div>
+
+          <div class="row">
+            <label for="otherIncome">기타소득(근로 외 월소득 합)</label>
+            <input id="otherIncome" type="number" min="0" step="10000" value="0" />
+          </div>
+
+          <div class="row">
+            <label for="extraDeduct">추가 지출/공제(초간단 입력)</label>
+            <input id="extraDeduct" type="number" min="0" step="10000" value="0" />
+          </div>
+
+          <div class="hint">
+            💡 “추가 지출/공제”는 실제 제도에서 다양한 항목이 있을 수 있는데, 여기선 사용자가 <b>합계로 직접</b> 넣는 방식이야(간이 모델).
+          </div>
+
+          <div class="sectionTitle"><b>재산(초간단)</b> <span class="badge warn">“공제 후 순가액” 권장</span></div>
+
+          <div class="row">
+            <label for="houseAsset">주거용재산 순가액</label>
+            <input id="houseAsset" type="number" min="0" step="1000000" value="0" />
+          </div>
+
+          <div class="row">
+            <label for="genAsset">일반재산 순가액</label>
+            <input id="genAsset" type="number" min="0" step="1000000" value="0" />
+          </div>
+
+          <div class="row">
+            <label for="finAsset">금융재산 순가액</label>
+            <input id="finAsset" type="number" min="0" step="1000000" value="0" />
+          </div>
+
+          <div class="row">
+            <label for="carAsset">자동차(소득환산 100% 적용분)</label>
+            <input id="carAsset" type="number" min="0" step="1000000" value="0" />
+          </div>
+
+          <div class="hint">
+            ✅ 재산은 원래 <b>(재산 - 기본재산액 - 부채) × 환산율</b> 구조야.<br/>
+            이 계산기는 헷갈림을 줄이려고, 입력값을 “이미 기본재산액/부채 등을 반영한 <b>순가액</b>”으로 넣는 방식을 권장해.
+          </div>
+
+          <div class="btns">
+            <button class="primary" id="btnExample">📌 예시(1인·월100만·청년공제)</button>
+            <button id="btnShare">🔗 링크로 공유</button>
+            <button id="btnReset">↩️ 초기화</button>
+          </div>
+
+          <p class="foot">
+            ※ 2026 생계급여 선정기준액(중위 32%)은 가구원 수별 테이블로 자동 반영됩니다.
+          </p>
+        </div>
+      </section>
+
+      <!-- RESULTS -->
+      <section class="card">
+        <div class="hd">
+          <h2>결과</h2>
+          <span class="badge ok" id="eligBadge">예상: 지급 가능</span>
+        </div>
+        <div class="bd">
+          <div class="kpi">
+            <div class="k">
+              <p class="t">근로 인정소득(공제 후)</p>
+              <p class="v mono" id="outWorkRecog">-</p>
+            </div>
+            <div class="k">
+              <p class="t">재산 소득환산액(월)</p>
+              <p class="v mono" id="outAssetIncome">-</p>
+            </div>
+            <div class="k">
+              <p class="t">소득인정액(월)</p>
+              <p class="v mono" id="outTotalRecog">-</p>
+            </div>
+            <div class="k">
+              <p class="t">예상 생계급여(월)</p>
+              <p class="v mono" id="outBenefit">-</p>
+            </div>
+            <div class="k">
+              <p class="t">월 총가처분(월급+급여)</p>
+              <p class="v mono" id="outNet">-</p>
+            </div>
+            <div class="k">
+              <p class="t">근로 공제액(월소득 제외)</p>
+              <p class="v mono" id="outWorkDeduct">-</p>
+            </div>
+          </div>
+
+          <div class="sep"></div>
+
+          <div class="calcBox">
+            <div class="calcLine">
+              <div class="l">① 근로소득</div>
+              <div class="r mono" id="lGross">-</div>
+            </div>
+            <div class="calcLine">
+              <div class="l">② 근로공제액</div>
+              <div class="r mono" id="lWorkDed">-</div>
+            </div>
+            <div class="calcLine">
+              <div class="l">③ 근로 인정소득(①-②)</div>
+              <div class="r mono" id="lWorkRec">-</div>
+            </div>
+            <div class="calcLine">
+              <div class="l">④ 기타소득</div>
+              <div class="r mono" id="lOther">-</div>
+            </div>
+            <div class="calcLine">
+              <div class="l">⑤ 추가 지출/공제(간이)</div>
+              <div class="r mono" id="lExtra">-</div>
+            </div>
+            <div class="calcLine">
+              <div class="l">⑥ 소득평가액(③+④-⑤)</div>
+              <div class="r mono" id="lIncomeEval">-</div>
+            </div>
+            <div class="calcLine">
+              <div class="l">⑦ 재산 소득환산액(월)</div>
+              <div class="r mono" id="lAssetInc">-</div>
+            </div>
+            <div class="calcLine">
+              <div class="l">⑧ 소득인정액(⑥+⑦)</div>
+              <div class="r mono" id="lTotal">-</div>
+            </div>
+            <div class="calcLine">
+              <div class="l">⑨ 선정기준액(생계·중위32%)</div>
+              <div class="r mono" id="lStd">-</div>
+            </div>
+            <div class="calcLine">
+              <div class="l">⑩ 예상 생계급여(⑨-⑧)</div>
+              <div class="r mono" id="lBen">-</div>
+            </div>
+          </div>
+
+          <p class="foot">
+            재산 환산율(월, 간이): 주거 1.04%, 일반 4.17%, 금융 6.26%, 자동차 100%
+          </p>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const fmt = (n) => {
+      n = Math.max(0, Math.floor(Number(n) || 0));
+      return n.toLocaleString("ko-KR");
+    };
+
+    // 2026 생계급여 선정기준액(중위 32%) - 1~6인
+    const STD_LIV_2026 = {
+      1: 820556,
+      2: 1343773,
+      3: 1714892,
+      4: 2078316,
+      5: 2418150,
+      6: 2737905
+    };
+
+    // 재산 소득환산율(월) - 간이
+    const ASSET_RATE = {
+      house: 0.0104,
+      general: 0.0417,
+      financial: 0.0626,
+      car: 1.0
+    };
+
+    function getMode(){
+      return document.querySelector('input[name="mode"]:checked')?.value || "youth";
+    }
+
+    function computeWork(gross, mode){
+      gross = Math.max(0, Number(gross) || 0);
+      let workRec = 0;
+      let workDed = 0;
+
+      if(mode === "youth"){
+        const remain = Math.max(0, gross - 600000);
+        workRec = remain * 0.7;     // (gross-600k)*70% 인정
+        workDed = gross - workRec;  // 나머지 공제
+      }else{
+        workRec = gross * 0.7;
+        workDed = gross - workRec;
+      }
+      return {
+        workRec: Math.max(0, Math.floor(workRec)),
+        workDed: Math.max(0, Math.floor(workDed)),
+        gross: Math.floor(gross)
+      };
+    }
+
+    function computeAssetIncome(house, gen, fin, car){
+      house = Math.max(0, Number(house)||0);
+      gen   = Math.max(0, Number(gen)||0);
+      fin   = Math.max(0, Number(fin)||0);
+      car   = Math.max(0, Number(car)||0);
+
+      const assetInc =
+        house * ASSET_RATE.house +
+        gen   * ASSET_RATE.general +
+        fin   * ASSET_RATE.financial +
+        car   * ASSET_RATE.car;
+
+      return Math.max(0, Math.floor(assetInc));
+    }
+
+    function setModeBadge(mode){
+      const el = $("modeBadge");
+      if(mode === "youth"){
+        el.className = "badge ok";
+        el.textContent = "근로공제: 청년/대학생(60만원+30%)";
+      }else{
+        el.className = "badge warn";
+        el.textContent = "근로공제: 일반(30%)";
+      }
+    }
+
+    function setEligibility(benefit){
+      const el = $("eligBadge");
+      if(benefit > 0){
+        el.className = "badge ok";
+        el.textContent = "예상: 지급 가능";
+      }else{
+        el.className = "badge bad";
+        el.textContent = "예상: 0원(소득인정액 ≥ 기준액)";
+      }
+    }
+
+    function applyStdFromHousehold(){
+      const hh = Number($("hh").value) || 1;
+      $("std").value = STD_LIV_2026[hh] ?? STD_LIV_2026[1];
+    }
+
+    function render(){
+      const std = Math.max(0, Number($("std").value) || 0);
+
+      const gross = $("gross").value;
+      const otherIncome = Math.max(0, Number($("otherIncome").value) || 0);
+      const extraDeduct = Math.max(0, Number($("extraDeduct").value) || 0);
+
+      const houseAsset = $("houseAsset").value;
+      const genAsset = $("genAsset").value;
+      const finAsset = $("finAsset").value;
+      const carAsset = $("carAsset").value;
+
+      const mode = getMode();
+      setModeBadge(mode);
+
+      const w = computeWork(gross, mode);
+      const assetInc = computeAssetIncome(houseAsset, genAsset, finAsset, carAsset);
+
+      // 소득평가액(간이) = 근로인정 + 기타 - 추가공제
+      const incomeEval = Math.max(0, Math.floor(w.workRec + otherIncome - extraDeduct));
+
+      // 소득인정액 = 소득평가액 + 재산소득환산액
+      const totalRecog = Math.max(0, Math.floor(incomeEval + assetInc));
+
+      // 예상 생계급여 = 선정기준액 - 소득인정액
+      const benefit = Math.max(0, Math.floor(std - totalRecog));
+      const net = Math.floor(w.gross + benefit);
+
+      $("pillStd").textContent = fmt(std);
+
+      $("outWorkRecog").textContent = fmt(w.workRec) + "원";
+      $("outAssetIncome").textContent = fmt(assetInc) + "원";
+      $("outTotalRecog").textContent = fmt(totalRecog) + "원";
+      $("outBenefit").textContent = fmt(benefit) + "원";
+      $("outNet").textContent = fmt(net) + "원";
+      $("outWorkDeduct").textContent = fmt(w.workDed) + "원";
+
+      $("lGross").textContent = fmt(w.gross) + "원";
+      $("lWorkDed").textContent = fmt(w.workDed) + "원";
+      $("lWorkRec").textContent = fmt(w.workRec) + "원";
+      $("lOther").textContent = fmt(otherIncome) + "원";
+      $("lExtra").textContent = fmt(extraDeduct) + "원";
+      $("lIncomeEval").textContent = fmt(incomeEval) + "원";
+      $("lAssetInc").textContent = fmt(assetInc) + "원";
+      $("lTotal").textContent = fmt(totalRecog) + "원";
+      $("lStd").textContent = fmt(std) + "원";
+      $("lBen").textContent = fmt(benefit) + "원";
+
+      setEligibility(benefit);
+
+      // persist
+      localStorage.setItem("liv_calc_v2", JSON.stringify({
+        hh: Number($("hh").value)||1,
+        std, gross:w.gross, mode,
+        otherIncome, extraDeduct,
+        houseAsset: Math.floor(Number(houseAsset)||0),
+        genAsset: Math.floor(Number(genAsset)||0),
+        finAsset: Math.floor(Number(finAsset)||0),
+        carAsset: Math.floor(Number(carAsset)||0),
+      }));
+    }
+
+    function load(){
+      const url = new URL(location.href);
+
+      const savedRaw = localStorage.getItem("liv_calc_v2");
+      let saved = null;
+      try{ saved = savedRaw ? JSON.parse(savedRaw) : null; }catch(e){}
+
+      const hh = Number(url.searchParams.get("hh") ?? saved?.hh ?? 1);
+      $("hh").value = String([1,2,3,4,5,6].includes(hh) ? hh : 1);
+
+      const stdParam = url.searchParams.get("std");
+      if(stdParam !== null){
+        $("std").value = Math.max(0, Number(stdParam)||0);
+      }else if(saved?.std){
+        $("std").value = Math.max(0, Number(saved.std)||0);
+      }else{
+        $("std").value = STD_LIV_2026[Number($("hh").value)] ?? STD_LIV_2026[1];
+      }
+
+      $("gross").value = Number(url.searchParams.get("gross") ?? saved?.gross ?? 1000000) || 0;
+      $("otherIncome").value = Number(url.searchParams.get("other") ?? saved?.otherIncome ?? 0) || 0;
+      $("extraDeduct").value = Number(url.searchParams.get("extra") ?? saved?.extraDeduct ?? 0) || 0;
+
+      $("houseAsset").value = Number(url.searchParams.get("house") ?? saved?.houseAsset ?? 0) || 0;
+      $("genAsset").value = Number(url.searchParams.get("gen") ?? saved?.genAsset ?? 0) || 0;
+      $("finAsset").value = Number(url.searchParams.get("fin") ?? saved?.finAsset ?? 0) || 0;
+      $("carAsset").value = Number(url.searchParams.get("car") ?? saved?.carAsset ?? 0) || 0;
+
+      const mode = url.searchParams.get("mode") ?? saved?.mode ?? "youth";
+      document.querySelectorAll('input[name="mode"]').forEach(r=>{
+        r.checked = (r.value === mode);
+      });
+
+      render();
+    }
+
+    // events
+    $("hh").addEventListener("change", ()=>{
+      applyStdFromHousehold();
+      render();
+    });
+
+    ["std","gross","otherIncome","extraDeduct","houseAsset","genAsset","finAsset","carAsset"].forEach(id=>{
+      $(id).addEventListener("input", render);
+    });
+    document.querySelectorAll('input[name="mode"]').forEach(r=>{
+      r.addEventListener("change", render);
+    });
+
+    $("btnExample").addEventListener("click", ()=>{
+      $("hh").value = "1";
+      $("std").value = STD_LIV_2026[1];
+      $("gross").value = 1000000;
+      document.querySelector('input[name="mode"][value="youth"]').checked = true;
+      $("otherIncome").value = 0;
+      $("extraDeduct").value = 0;
+      $("houseAsset").value = 0;
+      $("genAsset").value = 0;
+      $("finAsset").value = 0;
+      $("carAsset").value = 0;
+      render();
+      window.scrollTo({top:0, behavior:"smooth"});
+    });
+
+    $("btnReset").addEventListener("click", ()=>{
+      localStorage.removeItem("liv_calc_v2");
+      history.replaceState(null, "", location.pathname);
+      $("hh").value = "1";
+      $("std").value = STD_LIV_2026[1];
+      $("gross").value = 1000000;
+      document.querySelector('input[name="mode"][value="youth"]').checked = true;
+      $("otherIncome").value = 0;
+      $("extraDeduct").value = 0;
+      $("houseAsset").value = 0;
+      $("genAsset").value = 0;
+      $("finAsset").value = 0;
+      $("carAsset").value = 0;
+      render();
+    });
+
+    $("btnShare").addEventListener("click", async ()=>{
+      const url = new URL(location.href);
+      url.searchParams.set("hh", $("hh").value);
+      url.searchParams.set("std", Math.floor(Number($("std").value)||0));
+      url.searchParams.set("gross", Math.floor(Number($("gross").value)||0));
+      url.searchParams.set("mode", getMode());
+      url.searchParams.set("other", Math.floor(Number($("otherIncome").value)||0));
+      url.searchParams.set("extra", Math.floor(Number($("extraDeduct").value)||0));
+      url.searchParams.set("house", Math.floor(Number($("houseAsset").value)||0));
+      url.searchParams.set("gen", Math.floor(Number($("genAsset").value)||0));
+      url.searchParams.set("fin", Math.floor(Number($("finAsset").value)||0));
+      url.searchParams.set("car", Math.floor(Number($("carAsset").value)||0));
+
+      try{
+        await navigator.clipboard.writeText(url.toString());
+        alert("링크를 클립보드에 복사했어 🙂");
+      }catch(e){
+        prompt("복사가 막혀있으면 이 링크를 복사해줘:", url.toString());
+      }
+    });
+
+    load();
+  </script>
+</body>
+</html>
